@@ -1,0 +1,36 @@
+# NFC-Leser für die Hörspielbox: ESP32 + PN532 über I2C
+# Zugangsdaten stehen in secrets.yaml, Vorlage: secrets.example.yaml
+
+esphome:
+  name: hoerspielbox-leser
+  friendly_name: Hörspielbox Leser
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+  scan: true
+
+pn532_i2c:
+  update_interval: 500ms
+  on_tag:
+    then:
+      - homeassistant.tag_scanned: !lambda "return x;"

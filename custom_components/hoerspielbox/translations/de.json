@@ -1,0 +1,209 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hörspielbox einrichten",
+        "description": "Wähle die NFC-Leser, deren Karten beachtet werden. Serien und Karten legst du danach unter „Konfigurieren“ an.",
+        "data": {
+          "readers": "Lesegeräte",
+          "debounce_seconds": "Entprellzeit"
+        },
+        "data_description": {
+          "readers": "Scans anderer Geräte werden ignoriert.",
+          "debounce_seconds": "So lange wird dieselbe Karte nach der letzten Erkennung ignoriert. 0 schaltet das Entprellen aus."
+        }
+      }
+    },
+    "error": {
+      "no_reader": "Wähle mindestens ein Lesegerät."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Hörspielbox",
+        "description": "Serien: {series_count}, Folgenkarten: {episode_count}, Echo-Karten: {echo_count}, unbekannte Karten: {unknown_count}\n\nJede Änderung wird sofort gespeichert.",
+        "menu_options": {
+          "unknown": "Unbekannte Karten zuordnen",
+          "series": "Serien",
+          "episodes": "Folgenkarten",
+          "echos": "Echo-Karten",
+          "settings": "Lesegeräte und Entprellzeit",
+          "done": "Fertig"
+        }
+      },
+      "unknown": {
+        "title": "Unbekannte Karte zuordnen",
+        "data": {
+          "tag_id": "Karte",
+          "action": "Verwendung"
+        },
+        "data_description": {
+          "tag_id": "Die zuletzt gescannte Karte steht oben."
+        }
+      },
+      "series": {
+        "title": "Serien",
+        "menu_options": {
+          "series_add": "Serie anlegen",
+          "series_select": "Serie ändern oder löschen",
+          "init": "Zurück"
+        }
+      },
+      "series_add": {
+        "title": "Serie anlegen",
+        "data": {
+          "name": "Name",
+          "template": "Satzvorlage"
+        },
+        "data_description": {
+          "template": "Der Satz ohne „Alexa“. {placeholder} wird durch den Folgentitel ersetzt, z. B. „{example}“."
+        }
+      },
+      "series_select": {
+        "title": "Serie auswählen",
+        "data": {
+          "item": "Serie"
+        }
+      },
+      "series_edit": {
+        "title": "Serie ändern",
+        "data": {
+          "name": "Name",
+          "template": "Satzvorlage",
+          "delete": "Serie löschen"
+        },
+        "data_description": {
+          "template": "Der Satz ohne „Alexa“. {placeholder} wird durch den Folgentitel ersetzt, z. B. „{example}“."
+        }
+      },
+      "episodes": {
+        "title": "Folgenkarten",
+        "menu_options": {
+          "episode_add": "Folgenkarte anlegen",
+          "episode_select": "Folgenkarte ändern oder löschen",
+          "init": "Zurück"
+        }
+      },
+      "episode_add": {
+        "title": "Folgenkarte anlegen",
+        "data": {
+          "tag_id": "Karte",
+          "series_id": "Serie",
+          "episode": "Folgentitel"
+        },
+        "data_description": {
+          "tag_id": "Wähle eine unbekannte Karte oder gib eine Tag-ID ein.",
+          "episode": "So, wie das Album bei Amazon Music heißt."
+        }
+      },
+      "episode_select": {
+        "title": "Folgenkarte auswählen",
+        "data": {
+          "item": "Folgenkarte"
+        }
+      },
+      "episode_edit": {
+        "title": "Folgenkarte ändern",
+        "description": "Karte: {tag_id}",
+        "data": {
+          "series_id": "Serie",
+          "episode": "Folgentitel",
+          "delete": "Karte löschen"
+        },
+        "data_description": {
+          "episode": "So, wie das Album bei Amazon Music heißt."
+        }
+      },
+      "echos": {
+        "title": "Echo-Karten",
+        "menu_options": {
+          "echo_add": "Echo-Karte anlegen",
+          "echo_select": "Echo-Karte ändern oder löschen",
+          "init": "Zurück"
+        }
+      },
+      "echo_add": {
+        "title": "Echo-Karte anlegen",
+        "data": {
+          "tag_id": "Karte",
+          "echo": "Echo"
+        },
+        "data_description": {
+          "tag_id": "Wähle eine unbekannte Karte oder gib eine Tag-ID ein."
+        }
+      },
+      "echo_select": {
+        "title": "Echo-Karte auswählen",
+        "data": {
+          "item": "Echo-Karte"
+        }
+      },
+      "echo_edit": {
+        "title": "Echo-Karte ändern",
+        "description": "Karte: {tag_id}",
+        "data": {
+          "echo": "Echo",
+          "delete": "Karte löschen"
+        }
+      },
+      "settings": {
+        "title": "Lesegeräte und Entprellzeit",
+        "data": {
+          "readers": "Lesegeräte",
+          "debounce_seconds": "Entprellzeit"
+        },
+        "data_description": {
+          "readers": "Scans anderer Geräte werden ignoriert.",
+          "debounce_seconds": "So lange wird dieselbe Karte nach der letzten Erkennung ignoriert. 0 schaltet das Entprellen aus."
+        }
+      }
+    },
+    "error": {
+      "no_reader": "Wähle mindestens ein Lesegerät.",
+      "empty": "Dieses Feld darf nicht leer sein.",
+      "missing_placeholder": "Die Satzvorlage muss {placeholder} enthalten.",
+      "name_exists": "Eine Serie mit diesem Namen gibt es schon.",
+      "series_in_use": "Dieser Serie sind noch Karten zugeordnet. Lösche oder ändere sie zuerst.",
+      "tag_in_use": "Diese Karte ist schon zugeordnet.",
+      "no_series": "Lege zuerst eine Serie an.",
+      "unknown_echo": "Dieser Echo gehört nicht zu Alexa Media Player."
+    },
+    "abort": {
+      "not_loaded": "Die Hörspielbox ist nicht geladen. Prüfe das Protokoll und lade sie neu."
+    }
+  },
+  "selector": {
+    "unknown_action": {
+      "options": {
+        "episode": "Folgenkarte",
+        "echo": "Echo-Karte",
+        "discard": "Aus der Liste entfernen"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "target_echo": {
+        "name": "Ziel-Echo"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_card": {
+      "message": "Unbekannte Karte {tag_id}. Ordne sie unter Einstellungen > Geräte & Dienste > Hörspielbox > Konfigurieren zu."
+    },
+    "no_target": {
+      "message": "Es ist noch kein Ziel-Echo gewählt. Halte eine Echo-Karte an den Leser oder wähle ihn in der Entität „Ziel-Echo“."
+    },
+    "echo_missing": {
+      "message": "Der gewählte Echo ist nicht mehr in Home Assistant vorhanden. Wähle einen anderen."
+    },
+    "echo_unavailable": {
+      "message": "Der Echo {echo} ist gerade nicht verfügbar. Prüfe das Gerät und Alexa Media Player."
+    },
+    "playback_failed": {
+      "message": "Das Hörspiel konnte nicht gestartet werden: {error}"
+    }
+  }
+}

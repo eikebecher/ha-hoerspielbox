@@ -1,0 +1,9 @@
+{
+  "entity": {
+    "select": {
+      "target_echo": {
+        "default": "mdi:speaker-play"
+      }
+    }
+  }
+}

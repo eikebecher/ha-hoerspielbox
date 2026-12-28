@@ -1,0 +1,14 @@
+{
+  "domain": "hoerspielbox",
+  "name": "Hörspielbox",
+  "codeowners": ["@eikebecher"],
+  "config_flow": true,
+  "dependencies": ["tag"],
+  "documentation": "https://github.com/eikebecher/ha-hoerspielbox",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/eikebecher/ha-hoerspielbox/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

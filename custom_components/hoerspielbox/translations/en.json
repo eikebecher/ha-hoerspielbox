@@ -1,0 +1,209 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Hörspielbox",
+        "description": "Choose the NFC readers whose cards are used. Add series and cards afterwards under \"Configure\".",
+        "data": {
+          "readers": "Readers",
+          "debounce_seconds": "Debounce time"
+        },
+        "data_description": {
+          "readers": "Scans from other devices are ignored.",
+          "debounce_seconds": "How long the same card is ignored after it was last detected. 0 turns debouncing off."
+        }
+      }
+    },
+    "error": {
+      "no_reader": "Choose at least one reader."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Hörspielbox",
+        "description": "Series: {series_count}, episode cards: {episode_count}, Echo cards: {echo_count}, unknown cards: {unknown_count}\n\nEvery change is saved immediately.",
+        "menu_options": {
+          "unknown": "Assign unknown cards",
+          "series": "Series",
+          "episodes": "Episode cards",
+          "echos": "Echo cards",
+          "settings": "Readers and debounce time",
+          "done": "Done"
+        }
+      },
+      "unknown": {
+        "title": "Assign unknown card",
+        "data": {
+          "tag_id": "Card",
+          "action": "Use as"
+        },
+        "data_description": {
+          "tag_id": "The card scanned last is at the top."
+        }
+      },
+      "series": {
+        "title": "Series",
+        "menu_options": {
+          "series_add": "Add series",
+          "series_select": "Change or delete series",
+          "init": "Back"
+        }
+      },
+      "series_add": {
+        "title": "Add series",
+        "data": {
+          "name": "Name",
+          "template": "Sentence template"
+        },
+        "data_description": {
+          "template": "The sentence without \"Alexa\". {placeholder} is replaced by the episode title, e.g. \"{example}\"."
+        }
+      },
+      "series_select": {
+        "title": "Choose series",
+        "data": {
+          "item": "Series"
+        }
+      },
+      "series_edit": {
+        "title": "Change series",
+        "data": {
+          "name": "Name",
+          "template": "Sentence template",
+          "delete": "Delete series"
+        },
+        "data_description": {
+          "template": "The sentence without \"Alexa\". {placeholder} is replaced by the episode title, e.g. \"{example}\"."
+        }
+      },
+      "episodes": {
+        "title": "Episode cards",
+        "menu_options": {
+          "episode_add": "Add episode card",
+          "episode_select": "Change or delete episode card",
+          "init": "Back"
+        }
+      },
+      "episode_add": {
+        "title": "Add episode card",
+        "data": {
+          "tag_id": "Card",
+          "series_id": "Series",
+          "episode": "Episode title"
+        },
+        "data_description": {
+          "tag_id": "Choose an unknown card or enter a tag ID.",
+          "episode": "Exactly as the album is named on Amazon Music."
+        }
+      },
+      "episode_select": {
+        "title": "Choose episode card",
+        "data": {
+          "item": "Episode card"
+        }
+      },
+      "episode_edit": {
+        "title": "Change episode card",
+        "description": "Card: {tag_id}",
+        "data": {
+          "series_id": "Series",
+          "episode": "Episode title",
+          "delete": "Delete card"
+        },
+        "data_description": {
+          "episode": "Exactly as the album is named on Amazon Music."
+        }
+      },
+      "echos": {
+        "title": "Echo cards",
+        "menu_options": {
+          "echo_add": "Add Echo card",
+          "echo_select": "Change or delete Echo card",
+          "init": "Back"
+        }
+      },
+      "echo_add": {
+        "title": "Add Echo card",
+        "data": {
+          "tag_id": "Card",
+          "echo": "Echo"
+        },
+        "data_description": {
+          "tag_id": "Choose an unknown card or enter a tag ID."
+        }
+      },
+      "echo_select": {
+        "title": "Choose Echo card",
+        "data": {
+          "item": "Echo card"
+        }
+      },
+      "echo_edit": {
+        "title": "Change Echo card",
+        "description": "Card: {tag_id}",
+        "data": {
+          "echo": "Echo",
+          "delete": "Delete card"
+        }
+      },
+      "settings": {
+        "title": "Readers and debounce time",
+        "data": {
+          "readers": "Readers",
+          "debounce_seconds": "Debounce time"
+        },
+        "data_description": {
+          "readers": "Scans from other devices are ignored.",
+          "debounce_seconds": "How long the same card is ignored after it was last detected. 0 turns debouncing off."
+        }
+      }
+    },
+    "error": {
+      "no_reader": "Choose at least one reader.",
+      "empty": "This field must not be empty.",
+      "missing_placeholder": "The sentence template must contain {placeholder}.",
+      "name_exists": "A series with this name already exists.",
+      "series_in_use": "Cards are still assigned to this series. Delete or change them first.",
+      "tag_in_use": "This card is already assigned.",
+      "no_series": "Add a series first.",
+      "unknown_echo": "This Echo does not belong to Alexa Media Player."
+    },
+    "abort": {
+      "not_loaded": "Hörspielbox is not loaded. Check the log and reload it."
+    }
+  },
+  "selector": {
+    "unknown_action": {
+      "options": {
+        "episode": "Episode card",
+        "echo": "Echo card",
+        "discard": "Remove from list"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "target_echo": {
+        "name": "Target Echo"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_card": {
+      "message": "Unknown card {tag_id}. Assign it under Settings > Devices & services > Hörspielbox > Configure."
+    },
+    "no_target": {
+      "message": "No target Echo has been chosen yet. Scan an Echo card or choose one in the \"Target Echo\" entity."
+    },
+    "echo_missing": {
+      "message": "The chosen Echo no longer exists in Home Assistant. Choose another one."
+    },
+    "echo_unavailable": {
+      "message": "The Echo {echo} is currently unavailable. Check the device and Alexa Media Player."
+    },
+    "playback_failed": {
+      "message": "The episode could not be started: {error}"
+    }
+  }
+}
