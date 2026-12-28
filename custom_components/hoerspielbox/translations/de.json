@@ -22,11 +22,12 @@
     "step": {
       "init": {
         "title": "Hörspielbox",
-        "description": "Serien: {series_count}, Folgenkarten: {episode_count}, Echo-Karten: {echo_count}, unbekannte Karten: {unknown_count}\n\nJede Änderung wird sofort gespeichert.",
+        "description": "Serien: {series_count}, Folgenkarten: {episode_count}, Playlist-Karten: {playlist_count}, Echo-Karten: {echo_count}, unbekannte Karten: {unknown_count}\n\nJede Änderung wird sofort gespeichert.",
         "menu_options": {
           "unknown": "Unbekannte Karten zuordnen",
           "series": "Serien",
           "episodes": "Folgenkarten",
+          "playlists": "Playlist-Karten",
           "echos": "Echo-Karten",
           "settings": "Lesegeräte und Entprellzeit",
           "done": "Fertig"
@@ -115,6 +116,46 @@
           "episode": "So, wie das Album bei Amazon Music heißt."
         }
       },
+      "playlists": {
+        "title": "Playlist-Karten",
+        "menu_options": {
+          "playlist_add": "Playlist-Karte anlegen",
+          "playlist_select": "Playlist-Karte ändern oder löschen",
+          "init": "Zurück"
+        }
+      },
+      "playlist_add": {
+        "title": "Playlist-Karte anlegen",
+        "data": {
+          "tag_id": "Karte",
+          "series_id": "Serie",
+          "mode": "Wiedergabe",
+          "episodes": "Folgentitel"
+        },
+        "data_description": {
+          "tag_id": "Wähle eine unbekannte Karte oder gib eine Tag-ID ein.",
+          "episodes": "Ein Titel pro Zeile, so wie das Album bei Amazon Music heißt. Jeder Scan spielt eine Folge."
+        }
+      },
+      "playlist_select": {
+        "title": "Playlist-Karte auswählen",
+        "data": {
+          "item": "Playlist-Karte"
+        }
+      },
+      "playlist_edit": {
+        "title": "Playlist-Karte ändern",
+        "description": "Karte: {tag_id}",
+        "data": {
+          "series_id": "Serie",
+          "mode": "Wiedergabe",
+          "episodes": "Folgentitel",
+          "delete": "Karte löschen"
+        },
+        "data_description": {
+          "episodes": "Ein Titel pro Zeile, so wie das Album bei Amazon Music heißt. Jeder Scan spielt eine Folge."
+        }
+      },
       "echos": {
         "title": "Echo-Karten",
         "menu_options": {
@@ -167,7 +208,8 @@
       "series_in_use": "Dieser Serie sind noch Karten zugeordnet. Lösche oder ändere sie zuerst.",
       "tag_in_use": "Diese Karte ist schon zugeordnet.",
       "no_series": "Lege zuerst eine Serie an.",
-      "unknown_echo": "Dieser Echo gehört nicht zu Alexa Media Player."
+      "unknown_echo": "Dieser Echo gehört nicht zu Alexa Media Player.",
+      "no_episodes": "Trage mindestens einen Folgentitel ein."
     },
     "abort": {
       "not_loaded": "Die Hörspielbox ist nicht geladen. Prüfe das Protokoll und lade sie neu."
@@ -177,15 +219,22 @@
     "unknown_action": {
       "options": {
         "episode": "Folgenkarte",
+        "playlist": "Playlist-Karte",
         "echo": "Echo-Karte",
         "discard": "Aus der Liste entfernen"
+      }
+    },
+    "playlist_mode": {
+      "options": {
+        "order": "Der Reihe nach",
+        "random": "Zufällig"
       }
     }
   },
   "entity": {
     "select": {
       "target_echo": {
-        "name": "Ziel-Echo"
+        "name": "Ziel-Echo {reader}"
       }
     }
   },
@@ -194,16 +243,16 @@
       "message": "Unbekannte Karte {tag_id}. Ordne sie unter Einstellungen > Geräte & Dienste > Hörspielbox > Konfigurieren zu."
     },
     "no_target": {
-      "message": "Es ist noch kein Ziel-Echo gewählt. Halte eine Echo-Karte an den Leser oder wähle ihn in der Entität „Ziel-Echo“."
+      "message": "Für den Leser „{reader}“ ist noch kein Ziel-Echo gewählt. Halte dort eine Echo-Karte an oder wähle ihn in der Entität „Ziel-Echo“."
     },
     "echo_missing": {
-      "message": "Der gewählte Echo ist nicht mehr in Home Assistant vorhanden. Wähle einen anderen."
+      "message": "Der gewählte Echo für den Leser „{reader}“ ist nicht mehr in Home Assistant vorhanden. Wähle einen anderen."
     },
     "echo_unavailable": {
-      "message": "Der Echo {echo} ist gerade nicht verfügbar. Prüfe das Gerät und Alexa Media Player."
+      "message": "Der Echo {echo} für den Leser „{reader}“ ist gerade nicht verfügbar. Prüfe das Gerät und Alexa Media Player."
     },
     "playback_failed": {
-      "message": "Das Hörspiel konnte nicht gestartet werden: {error}"
+      "message": "Das Hörspiel am Leser „{reader}“ konnte nicht gestartet werden: {error}"
     }
   }
 }

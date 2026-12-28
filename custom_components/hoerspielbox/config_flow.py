@@ -26,6 +26,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
     TextSelector,
+    TextSelectorConfig,
 )
 from homeassistant.util import dt as dt_util
 from homeassistant.util.ulid import ulid_now
@@ -37,13 +38,18 @@ from .const import (
     CONF_ECHO_ID,
     CONF_EPISODE,
     CONF_EPISODE_CARDS,
+    CONF_EPISODES,
+    CONF_MODE,
     CONF_NAME,
+    CONF_PLAYLIST_CARDS,
     CONF_READERS,
     CONF_SERIES,
     CONF_SERIES_ID,
     CONF_TEMPLATE,
     DEFAULT_DEBOUNCE,
     DOMAIN,
+    MODE_ORDER,
+    MODE_RANDOM,
     PLACEHOLDER,
 )
 from .manager import HoerspielboxConfigEntry, HoerspielboxManager, async_get_echos
@@ -107,6 +113,8 @@ def _settings(user_input: dict[str, Any]) -> dict[str, Any]:
 class HoerspielboxConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up the readers."""
 
+    MINOR_VERSION = 2
+
     @staticmethod
     @callback
     @override
@@ -130,6 +138,7 @@ class HoerspielboxConfigFlow(ConfigFlow, domain=DOMAIN):
                         **_settings(user_input),
                         CONF_SERIES: {},
                         CONF_EPISODE_CARDS: {},
+                        CONF_PLAYLIST_CARDS: {},
                         CONF_ECHO_CARDS: {},
                     },
                 )
@@ -188,13 +197,14 @@ class HoerspielboxOptionsFlow(OptionsFlow):
         if self._manager.unknown_cards:
             menu.insert(0, "unknown")
         if self._options[CONF_SERIES]:
-            menu.append("episodes")
+            menu += ["episodes", "playlists"]
         return self.async_show_menu(
             step_id="init",
             menu_options=[*menu, "echos", "settings", "done"],
             description_placeholders={
                 "series_count": str(len(self._options[CONF_SERIES])),
                 "episode_count": str(len(self._options[CONF_EPISODE_CARDS])),
+                "playlist_count": str(len(self._options[CONF_PLAYLIST_CARDS])),
                 "echo_count": str(len(self._options[CONF_ECHO_CARDS])),
                 "unknown_count": str(len(self._manager.unknown_cards)),
             },
@@ -213,7 +223,13 @@ class HoerspielboxOptionsFlow(OptionsFlow):
         errors = {}
         if user_input is not None:
             if user_input[CONF_READERS]:
+                readers = self._options[CONF_READERS]
                 self._save(_settings(user_input))
+                if self._options[CONF_READERS] != readers:
+                    # Every reader has its own entity
+                    await self.hass.config_entries.async_reload(
+                        self.config_entry.entry_id
+                    )
                 return await self.async_step_init()
             errors[CONF_READERS] = "no_reader"
         return self.async_show_form(
@@ -253,6 +269,8 @@ class HoerspielboxOptionsFlow(OptionsFlow):
             if action == "echo":
                 return await self.async_step_echo_add()
             if self._options[CONF_SERIES]:
+                if action == "playlist":
+                    return await self.async_step_playlist_add()
                 return await self.async_step_episode_add()
             errors["base"] = "no_series"
         unknown = self._unknown_options()
@@ -265,7 +283,7 @@ class HoerspielboxOptionsFlow(OptionsFlow):
                 ),
                 vol.Required(ATTR_ACTION, default="episode"): SelectSelector(
                     SelectSelectorConfig(
-                        options=["episode", "echo", "discard"],
+                        options=["episode", "playlist", "echo", "discard"],
                         mode=SelectSelectorMode.LIST,
                         translation_key="unknown_action",
                     )
@@ -356,7 +374,8 @@ class HoerspielboxOptionsFlow(OptionsFlow):
             if user_input[ATTR_DELETE]:
                 if not any(
                     card[CONF_SERIES_ID] == self._item
-                    for card in self._options[CONF_EPISODE_CARDS].values()
+                    for section in (CONF_EPISODE_CARDS, CONF_PLAYLIST_CARDS)
+                    for card in self._options[section].values()
                 ):
                     self._delete_item(CONF_SERIES, self._item)
                     return await self.async_step_init()
@@ -397,9 +416,9 @@ class HoerspielboxOptionsFlow(OptionsFlow):
     def _validate_tag(self, tag_id: str) -> dict[str, str]:
         if not tag_id:
             return {ATTR_TAG_ID: "empty"}
-        if (
-            tag_id in self._options[CONF_EPISODE_CARDS]
-            or tag_id in self._options[CONF_ECHO_CARDS]
+        if any(
+            tag_id in self._options[section]
+            for section in (CONF_EPISODE_CARDS, CONF_PLAYLIST_CARDS, CONF_ECHO_CARDS)
         ):
             return {ATTR_TAG_ID: "tag_in_use"}
         return {}
@@ -494,6 +513,110 @@ class HoerspielboxOptionsFlow(OptionsFlow):
             errors=errors,
             description_placeholders={"tag_id": self._item},
         )
+
+    # Playlist cards
+
+    def _playlist_fields(self) -> dict[Any, Any]:
+        return {
+            vol.Required(CONF_SERIES_ID): _dropdown(self._series_names()),
+            vol.Required(CONF_MODE, default=MODE_ORDER): SelectSelector(
+                SelectSelectorConfig(
+                    options=[MODE_ORDER, MODE_RANDOM],
+                    mode=SelectSelectorMode.LIST,
+                    translation_key="playlist_mode",
+                )
+            ),
+            vol.Required(CONF_EPISODES): TextSelector(
+                TextSelectorConfig(multiline=True)
+            ),
+        }
+
+    @staticmethod
+    def _playlist(user_input: dict[str, Any]) -> dict[str, Any]:
+        """Return the card with one episode per line, without duplicates."""
+        lines = (line.strip() for line in user_input[CONF_EPISODES].splitlines())
+        return {
+            CONF_SERIES_ID: user_input[CONF_SERIES_ID],
+            CONF_MODE: user_input[CONF_MODE],
+            CONF_EPISODES: list(dict.fromkeys(line for line in lines if line)),
+        }
+
+    async def async_step_playlists(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the playlist card menu."""
+        return self._show_submenu("playlists", "playlist", CONF_PLAYLIST_CARDS)
+
+    async def async_step_playlist_add(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Add a playlist card."""
+        errors = {}
+        if user_input is not None:
+            tag_id = user_input[ATTR_TAG_ID].strip()
+            card = self._playlist(user_input)
+            errors = self._validate_tag(tag_id)
+            if not card[CONF_EPISODES]:
+                errors[CONF_EPISODES] = "no_episodes"
+            if not errors:
+                self._save_item(CONF_PLAYLIST_CARDS, tag_id, card)
+                await self._manager.async_forget_unknown(tag_id)
+                return await self.async_step_init()
+        return self.async_show_form(
+            step_id="playlist_add",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({**self._tag_field(), **self._playlist_fields()}),
+                user_input,
+            ),
+            errors=errors,
+        )
+
+    async def async_step_playlist_select(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose a playlist card to change."""
+        if user_input is not None:
+            self._item = user_input[ATTR_ITEM]
+            return await self.async_step_playlist_edit()
+        names = self._series_names()
+        return self._show_select(
+            "playlist_select",
+            {
+                tag_id: (
+                    f"{names[card[CONF_SERIES_ID]]}: "
+                    f"{card[CONF_EPISODES][0]} … {len(card[CONF_EPISODES])}× ({tag_id})"
+                )
+                for tag_id, card in self._options[CONF_PLAYLIST_CARDS].items()
+            },
+        )
+
+    async def async_step_playlist_edit(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change or delete a playlist card."""
+        errors = {}
+        if user_input is not None:
+            if user_input[ATTR_DELETE]:
+                self._delete_item(CONF_PLAYLIST_CARDS, self._item)
+                await self._manager.async_forget_playlist(self._item)
+                return await self.async_step_init()
+            card = self._playlist(user_input)
+            if card[CONF_EPISODES]:
+                self._save_item(CONF_PLAYLIST_CARDS, self._item, card)
+                return await self.async_step_init()
+            errors[CONF_EPISODES] = "no_episodes"
+        card = self._options[CONF_PLAYLIST_CARDS][self._item]
+        return self.async_show_form(
+            step_id="playlist_edit",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({**self._playlist_fields(), **DELETE_FIELD}),
+                user_input or {**card, CONF_EPISODES: "\n".join(card[CONF_EPISODES])},
+            ),
+            errors=errors,
+            description_placeholders={"tag_id": self._item},
+        )
+
+    # Echo cards
 
     def _echo_id(self, entity_id: str | None) -> str | None:
         """Return the registry ID of an Echo, or None for other entities."""

@@ -1,8 +1,9 @@
 """Handle scanned cards."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from random import choice
 from time import monotonic
-from typing import TypedDict
+from typing import Any, NotRequired, TypedDict, override
 
 from homeassistant.components import persistent_notification
 from homeassistant.components.media_player import (
@@ -16,6 +17,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID, STATE_UNAVAILABLE
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.translation import async_get_translations
@@ -28,6 +30,9 @@ from .const import (
     CONF_ECHO_ID,
     CONF_EPISODE,
     CONF_EPISODE_CARDS,
+    CONF_EPISODES,
+    CONF_MODE,
+    CONF_PLAYLIST_CARDS,
     CONF_READERS,
     CONF_SERIES,
     CONF_SERIES_ID,
@@ -35,10 +40,11 @@ from .const import (
     DEFAULT_DEBOUNCE,
     DOMAIN,
     MAX_UNKNOWN_CARDS,
+    MODE_RANDOM,
     PLACEHOLDER,
 )
 
-STORAGE_VERSION = 1
+STORAGE_VERSION = 2
 NOTIFICATION_UNKNOWN = f"{DOMAIN}_unknown"
 NOTIFICATION_PLAYBACK = f"{DOMAIN}_playback"
 
@@ -48,21 +54,61 @@ type HoerspielboxConfigEntry = ConfigEntry[HoerspielboxManager]
 class StoredData(TypedDict):
     """Data that changes at runtime and survives a restart."""
 
-    target_id: str | None
+    # Device ID of the reader -> entity registry ID of the Echo
+    targets: dict[str, str]
+    # Device ID of the reader -> tag ID of a playlist card -> last episode
+    last_played: dict[str, dict[str, str]]
     # Tag ID -> time of the last scan (ISO), oldest first
     unknown_cards: dict[str, str]
+    # Target of all readers before version 0.2, until it has been taken over
+    shared_target: NotRequired[str | None]
+
+
+class HoerspielboxStore(Store[StoredData]):
+    """Store that can read the data of version 0.1."""
+
+    @override
+    async def _async_migrate_func(
+        self,
+        old_major_version: int,
+        old_minor_version: int,
+        old_data: dict[str, Any],
+    ) -> StoredData:
+        return {
+            "targets": {},
+            "last_played": {},
+            "unknown_cards": old_data["unknown_cards"],
+            "shared_target": old_data["target_id"],
+        }
 
 
 @callback
-def async_get_store(hass: HomeAssistant) -> Store[StoredData]:
+def async_get_store(hass: HomeAssistant) -> HoerspielboxStore:
     """Return the store for runtime data."""
-    return Store(hass, STORAGE_VERSION, DOMAIN)
+    return HoerspielboxStore(hass, STORAGE_VERSION, DOMAIN)
 
 
 def build_sentence(template: str, episode: str) -> str:
     """Insert the episode into the sentence of a series."""
     # str.format would fail on other braces in the user's text
     return template.replace(PLACEHOLDER, episode.strip())
+
+
+def choose_episode(mode: str, episodes: Sequence[str], last: str | None) -> str:
+    """Choose the next episode of a playlist card."""
+    if mode == MODE_RANDOM:
+        return choice([item for item in episodes if item != last] or episodes)
+    # The title is remembered instead of an index, so edits do not shift it
+    if last not in episodes:
+        return episodes[0]
+    return episodes[(episodes.index(last) + 1) % len(episodes)]
+
+
+@callback
+def async_get_reader_name(hass: HomeAssistant, reader_id: str) -> str:
+    """Return the name of a reader."""
+    device = dr.async_get(hass).async_get(reader_id)
+    return (device and (device.name_by_user or device.name)) or reader_id
 
 
 @callback
@@ -98,22 +144,33 @@ class HoerspielboxManager:
         """Initialize the manager."""
         self.hass = hass
         self.entry = entry
-        self.target_id: str | None = None
+        self.targets: dict[str, str] = {}
+        self.last_played: dict[str, dict[str, str]] = {}
         self.unknown_cards: dict[str, str] = {}
         self._store = async_get_store(hass)
-        self._last_tag: str | None = None
-        self._last_seen = 0.0
+        # Device ID of the reader -> last tag ID and when it was detected
+        self._last_scans: dict[str, tuple[str, float]] = {}
         self._target_listeners: set[Callable[[], None]] = set()
 
     async def async_load(self) -> None:
-        """Load the target and the unknown cards."""
+        """Load the stored data."""
         if data := await self._store.async_load():
-            self.target_id = data["target_id"]
+            self.targets = data["targets"]
+            self.last_played = data["last_played"]
             self.unknown_cards = data["unknown_cards"]
+            if shared_target := data.get("shared_target"):
+                self.targets = dict.fromkeys(
+                    self.entry.options[CONF_READERS], shared_target
+                )
+                await self._async_save()
 
     async def _async_save(self) -> None:
         await self._store.async_save(
-            {"target_id": self.target_id, "unknown_cards": dict(self.unknown_cards)}
+            {
+                "targets": self.targets,
+                "last_played": self.last_played,
+                "unknown_cards": self.unknown_cards,
+            }
         )
 
     @callback
@@ -123,7 +180,7 @@ class HoerspielboxManager:
 
     @callback
     def async_add_target_listener(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
-        """Call listener whenever the target changes."""
+        """Call listener whenever a target changes."""
         self._target_listeners.add(listener)
 
         @callback
@@ -136,16 +193,17 @@ class HoerspielboxManager:
     def _handle_scan(self, event: Event) -> None:
         """Filter and debounce scans."""
         # Options are read on every scan, so changes apply without a reload
-        if event.data.get(ATTR_DEVICE_ID) not in self.entry.options[CONF_READERS]:
+        reader_id = event.data.get(ATTR_DEVICE_ID)
+        if reader_id not in self.entry.options[CONF_READERS]:
             return
         tag_id: str = event.data[TAG_ID]
-        if self._is_repeat(tag_id):
+        if self._is_repeat(reader_id, tag_id):
             return
         self.entry.async_create_task(
-            self.hass, self._async_process(tag_id), f"{DOMAIN} scan"
+            self.hass, self._async_process(reader_id, tag_id), f"{DOMAIN} scan"
         )
 
-    def _is_repeat(self, tag_id: str) -> bool:
+    def _is_repeat(self, reader_id: str, tag_id: str) -> bool:
         """Return if the card has been on the reader until just now.
 
         Every detection extends the window, so a card with a loose connection
@@ -153,41 +211,46 @@ class HoerspielboxManager:
         """
         now = monotonic()
         window = self.entry.options.get(CONF_DEBOUNCE, DEFAULT_DEBOUNCE)
-        repeat = tag_id == self._last_tag and now - self._last_seen < window
-        self._last_tag = tag_id
-        self._last_seen = now
-        return repeat
+        last_tag, last_seen = self._last_scans.get(reader_id, (None, 0.0))
+        self._last_scans[reader_id] = (tag_id, now)
+        return tag_id == last_tag and now - last_seen < window
 
-    async def _async_process(self, tag_id: str) -> None:
+    async def _async_process(self, reader_id: str, tag_id: str) -> None:
         options = self.entry.options
         if card := options[CONF_EPISODE_CARDS].get(tag_id):
-            series = options[CONF_SERIES][card[CONF_SERIES_ID]]
-            await self._async_play(
-                build_sentence(series[CONF_TEMPLATE], card[CONF_EPISODE])
+            await self._async_play(reader_id, card[CONF_SERIES_ID], card[CONF_EPISODE])
+        elif card := options[CONF_PLAYLIST_CARDS].get(tag_id):
+            last_played = self.last_played.setdefault(reader_id, {})
+            episode = choose_episode(
+                card[CONF_MODE], card[CONF_EPISODES], last_played.get(tag_id)
             )
+            if await self._async_play(reader_id, card[CONF_SERIES_ID], episode):
+                last_played[tag_id] = episode
+                await self._async_save()
         elif card := options[CONF_ECHO_CARDS].get(tag_id):
             if er.async_resolve_entity_id(er.async_get(self.hass), card[CONF_ECHO_ID]):
-                await self.async_set_target(card[CONF_ECHO_ID])
+                await self.async_set_target(reader_id, card[CONF_ECHO_ID])
             else:
-                await self._async_notify(NOTIFICATION_PLAYBACK, "echo_missing")
+                await self._async_notify_playback(reader_id, "echo_missing")
         else:
             await self._async_remember(tag_id)
 
-    async def _async_play(self, sentence: str) -> None:
-        """Send the sentence to the target Echo."""
-        if self.target_id is None:
-            await self._async_notify(NOTIFICATION_PLAYBACK, "no_target")
-            return
-        entity_id = er.async_resolve_entity_id(er.async_get(self.hass), self.target_id)
+    async def _async_play(self, reader_id: str, series_id: str, episode: str) -> bool:
+        """Play an episode on the Echo of the reader and return if it was sent."""
+        if (target_id := self.targets.get(reader_id)) is None:
+            await self._async_notify_playback(reader_id, "no_target")
+            return False
+        entity_id = er.async_resolve_entity_id(er.async_get(self.hass), target_id)
         if entity_id is None:
-            await self._async_notify(NOTIFICATION_PLAYBACK, "echo_missing")
-            return
+            await self._async_notify_playback(reader_id, "echo_missing")
+            return False
         state = self.hass.states.get(entity_id)
         if state is None or state.state == STATE_UNAVAILABLE:
-            await self._async_notify(
-                NOTIFICATION_PLAYBACK, "echo_unavailable", echo=entity_id
+            await self._async_notify_playback(
+                reader_id, "echo_unavailable", echo=entity_id
             )
-            return
+            return False
+        template = self.entry.options[CONF_SERIES][series_id][CONF_TEMPLATE]
         try:
             await self.hass.services.async_call(
                 MEDIA_PLAYER_DOMAIN,
@@ -195,22 +258,31 @@ class HoerspielboxManager:
                 {
                     ATTR_ENTITY_ID: entity_id,
                     ATTR_MEDIA_CONTENT_TYPE: "custom",
-                    ATTR_MEDIA_CONTENT_ID: sentence,
+                    ATTR_MEDIA_CONTENT_ID: build_sentence(template, episode),
                 },
                 blocking=True,
             )
         except HomeAssistantError as err:
-            await self._async_notify(
-                NOTIFICATION_PLAYBACK, "playback_failed", error=str(err)
+            await self._async_notify_playback(
+                reader_id, "playback_failed", error=str(err)
             )
-            return
-        persistent_notification.async_dismiss(self.hass, NOTIFICATION_PLAYBACK)
+            return False
+        persistent_notification.async_dismiss(
+            self.hass, f"{NOTIFICATION_PLAYBACK}_{reader_id}"
+        )
+        return True
 
-    async def async_set_target(self, echo_id: str) -> None:
-        """Set the target Echo by its entity registry ID."""
-        self.target_id = echo_id
+    async def async_set_target(self, reader_id: str, echo_id: str) -> None:
+        """Set the Echo of a reader by its entity registry ID."""
+        self.targets[reader_id] = echo_id
         for listener in list(self._target_listeners):
             listener()
+        await self._async_save()
+
+    async def async_forget_playlist(self, tag_id: str) -> None:
+        """Forget the positions of a deleted playlist card."""
+        for last_played in self.last_played.values():
+            last_played.pop(tag_id, None)
         await self._async_save()
 
     async def _async_remember(self, tag_id: str) -> None:
@@ -229,6 +301,17 @@ class HoerspielboxManager:
         if not self.unknown_cards:
             persistent_notification.async_dismiss(self.hass, NOTIFICATION_UNKNOWN)
         await self._async_save()
+
+    async def _async_notify_playback(
+        self, reader_id: str, key: str, **placeholders: str
+    ) -> None:
+        """Tell why a reader could not do what the card asks for."""
+        await self._async_notify(
+            f"{NOTIFICATION_PLAYBACK}_{reader_id}",
+            key,
+            reader=async_get_reader_name(self.hass, reader_id),
+            **placeholders,
+        )
 
     async def _async_notify(
         self, notification_id: str, key: str, **placeholders: str

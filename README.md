@@ -71,17 +71,28 @@ Alles Weitere steht unter **Hörspielbox > Konfigurieren**. Jede Änderung gilt 
    - `spiele Blaze und die Monstermaschinen das Album {folge}`
    - `spiele Paw Patrol das Album {folge}`
 2. **Karte scannen:** Halte eine neue Karte an den Leser. Es erscheint eine Benachrichtigung.
-3. **Unbekannte Karten zuordnen:** Wähle die Karte und mache sie zur Folgenkarte oder zur
-   Echo-Karte.
+3. **Unbekannte Karten zuordnen:** Wähle die Karte und ihre Verwendung.
+
+| Kartenart | Wirkung |
+|---|---|
+| Folgenkarte | Spielt immer dieselbe Folge. |
+| Playlist-Karte | Spielt pro Scan eine Folge aus einer Liste, der Reihe nach oder zufällig. |
+| Echo-Karte | Wählt den Echo für den Leser, an den sie gehalten wird. |
 
 ## Verhalten
 
-- Der gewählte Echo bleibt Ziel, auch nach einem Neustart. Er lässt sich auch über die
-  Entität **Ziel-Echo** wählen.
+- Jeder Leser hat einen eigenen Ziel-Echo, z. B. für mehrere Kinderzimmer. Er bleibt auch nach
+  einem Neustart gewählt und lässt sich auch über die Entität **Ziel-Echo** des Lesers wählen.
+- Serien und Karten gelten für alle Leser.
 - Eine Echo-Karte wechselt nur das Ziel. Was gerade läuft, läuft auf dem alten Echo weiter.
 - Dieselbe Karte wird nach der letzten Erkennung 5 Sekunden ignoriert (einstellbar, 0 = aus).
   Danach startet sie die Folge erneut. Eine andere Karte wirkt sofort.
-- Alle Lesegeräte teilen sich ein Ziel. Scans anderer Geräte werden ignoriert.
+- **Playlist der Reihe nach:** Jeder Leser merkt sich seine eigene Position, auch nach einem
+  Neustart. Nach der letzten Folge geht es von vorn los. Konnte eine Folge nicht gestartet
+  werden, wird sie nicht übersprungen.
+- **Playlist zufällig:** Dieselbe Folge kommt nicht zweimal hintereinander.
+- Nach dem Ende einer Folge startet nichts automatisch.
+- Scans nicht ausgewählter Geräte werden ignoriert.
 - Gemerkt werden die letzten 50 unbekannten Karten.
 
 ## Fehlersuche
@@ -91,6 +102,12 @@ Alles Weitere steht unter **Hörspielbox > Konfigurieren**. Jede Änderung gilt 
 | Alexa spielt das falsche oder gar kein Album | Passe Satzvorlage oder Folgentitel an. Alexa Media Player meldet nicht, ob Alexa etwas gefunden hat, daher erscheint kein Fehler. |
 | Karte bewirkt nichts | Prüfe unter **Lesegeräte und Entprellzeit**, ob der Leser ausgewählt ist. |
 | „Der Echo … ist gerade nicht verfügbar“ | Prüfe das Gerät und die Anmeldung von Alexa Media Player. |
+
+## Update von 0.1
+
+Serien, Karten und unbekannte Karten bleiben erhalten. Der bisherige Ziel-Echo gilt zunächst für
+alle Leser. Die bisherige Entität gehört danach zum ersten Leser und behält ihre Entity-ID.
+Ein Zurückwechseln auf 0.1 ist nicht vorgesehen, erstelle vorher ein Backup.
 
 ## Entwicklung
 

@@ -31,6 +31,16 @@ Eltern pflegen alles in der Oberfläche von Home Assistant.
 
 ## Grenzen
 - Alexa Media Player meldet nicht, ob Alexa das Album gefunden hat.
-- Nicht enthalten: Laufendes umziehen, Ansagen am Echo, eigenes Ziel pro Leser.
+- Nicht enthalten: Laufendes umziehen, Ansagen am Echo.
 - Keine Zugangsdaten oder persönlichen Entity-IDs im Repo.
 - Mindestversion Home Assistant 2026.10.
+
+## Erweiterung 0.2
+
+- Jeder Leser hat eigenes Ziel, eigene select-Entity und eigenes Entprellen. Dies ersetzt den
+  gemeinsamen Ziel-Echo oben. Serien und Karten gelten für alle Leser.
+- Playlist-Karte: eine Serie, mehrere Folgen, Modus „der Reihe nach“ oder „zufällig“. Ein Scan
+  spielt genau eine Folge.
+- Gespeichert wird je Leser und Karte der zuletzt gestartete Titel statt einer Nummer, damit
+  Änderungen an der Liste die Position nicht verschieben. Fehlt der Titel, beginnt die Liste vorn.
+- Daten aus 0.1 werden übernommen (Config Entry 1.2, Store Version 2).

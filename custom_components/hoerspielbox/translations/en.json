@@ -22,11 +22,12 @@
     "step": {
       "init": {
         "title": "Hörspielbox",
-        "description": "Series: {series_count}, episode cards: {episode_count}, Echo cards: {echo_count}, unknown cards: {unknown_count}\n\nEvery change is saved immediately.",
+        "description": "Series: {series_count}, episode cards: {episode_count}, playlist cards: {playlist_count}, Echo cards: {echo_count}, unknown cards: {unknown_count}\n\nEvery change is saved immediately.",
         "menu_options": {
           "unknown": "Assign unknown cards",
           "series": "Series",
           "episodes": "Episode cards",
+          "playlists": "Playlist cards",
           "echos": "Echo cards",
           "settings": "Readers and debounce time",
           "done": "Done"
@@ -115,6 +116,46 @@
           "episode": "Exactly as the album is named on Amazon Music."
         }
       },
+      "playlists": {
+        "title": "Playlist cards",
+        "menu_options": {
+          "playlist_add": "Add playlist card",
+          "playlist_select": "Change or delete playlist card",
+          "init": "Back"
+        }
+      },
+      "playlist_add": {
+        "title": "Add playlist card",
+        "data": {
+          "tag_id": "Card",
+          "series_id": "Series",
+          "mode": "Playback",
+          "episodes": "Episode titles"
+        },
+        "data_description": {
+          "tag_id": "Choose an unknown card or enter a tag ID.",
+          "episodes": "One title per line, exactly as the album is named on Amazon Music. Every scan plays one episode."
+        }
+      },
+      "playlist_select": {
+        "title": "Choose playlist card",
+        "data": {
+          "item": "Playlist card"
+        }
+      },
+      "playlist_edit": {
+        "title": "Change playlist card",
+        "description": "Card: {tag_id}",
+        "data": {
+          "series_id": "Series",
+          "mode": "Playback",
+          "episodes": "Episode titles",
+          "delete": "Delete card"
+        },
+        "data_description": {
+          "episodes": "One title per line, exactly as the album is named on Amazon Music. Every scan plays one episode."
+        }
+      },
       "echos": {
         "title": "Echo cards",
         "menu_options": {
@@ -167,7 +208,8 @@
       "series_in_use": "Cards are still assigned to this series. Delete or change them first.",
       "tag_in_use": "This card is already assigned.",
       "no_series": "Add a series first.",
-      "unknown_echo": "This Echo does not belong to Alexa Media Player."
+      "unknown_echo": "This Echo does not belong to Alexa Media Player.",
+      "no_episodes": "Enter at least one episode title."
     },
     "abort": {
       "not_loaded": "Hörspielbox is not loaded. Check the log and reload it."
@@ -177,15 +219,22 @@
     "unknown_action": {
       "options": {
         "episode": "Episode card",
+        "playlist": "Playlist card",
         "echo": "Echo card",
         "discard": "Remove from list"
+      }
+    },
+    "playlist_mode": {
+      "options": {
+        "order": "In order",
+        "random": "Random"
       }
     }
   },
   "entity": {
     "select": {
       "target_echo": {
-        "name": "Target Echo"
+        "name": "Target Echo {reader}"
       }
     }
   },
@@ -194,16 +243,16 @@
       "message": "Unknown card {tag_id}. Assign it under Settings > Devices & services > Hörspielbox > Configure."
     },
     "no_target": {
-      "message": "No target Echo has been chosen yet. Scan an Echo card or choose one in the \"Target Echo\" entity."
+      "message": "No target Echo has been chosen for the reader \"{reader}\" yet. Scan an Echo card there or choose one in the \"Target Echo\" entity."
     },
     "echo_missing": {
-      "message": "The chosen Echo no longer exists in Home Assistant. Choose another one."
+      "message": "The Echo chosen for the reader \"{reader}\" no longer exists in Home Assistant. Choose another one."
     },
     "echo_unavailable": {
-      "message": "The Echo {echo} is currently unavailable. Check the device and Alexa Media Player."
+      "message": "The Echo {echo} for the reader \"{reader}\" is currently unavailable. Check the device and Alexa Media Player."
     },
     "playback_failed": {
-      "message": "The episode could not be started: {error}"
+      "message": "The episode could not be started on the reader \"{reader}\": {error}"
     }
   }
 }

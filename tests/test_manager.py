@@ -1,5 +1,7 @@
 """Tests for scan handling."""
 
+from itertools import pairwise
+
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -10,7 +12,21 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.hoerspielbox import manager as manager_module
-from custom_components.hoerspielbox.manager import build_sentence
+from custom_components.hoerspielbox.manager import build_sentence, choose_episode
+
+
+def _playback_errors(hass: HomeAssistant) -> list[str]:
+    """Return the messages of all playback notifications."""
+    return [
+        notification["message"]
+        for key, notification in async_get_persistent_notifications(hass).items()
+        if key.startswith("hoerspielbox_playback_")
+    ]
+
+
+def _sentences(play_calls) -> list[str]:
+    """Return what was said."""
+    return [call.data["media_content_id"] for call in play_calls]
 
 
 @pytest.fixture
@@ -171,7 +187,7 @@ async def test_no_target(hass: HomeAssistant, play_calls, setup, scan) -> None:
     """Without a target nothing is played and the user is told."""
     await scan("card-blaze")
     assert not play_calls
-    assert "hoerspielbox_playback" in async_get_persistent_notifications(hass)
+    assert _playback_errors(hass)
 
 
 async def test_unavailable_target_keeps_target(
@@ -182,11 +198,11 @@ async def test_unavailable_target_keeps_target(
     hass.states.async_set(echos.one.entity_id, "unavailable")
     await scan("card-blaze")
     assert not play_calls
-    assert "hoerspielbox_playback" in async_get_persistent_notifications(hass)
+    assert _playback_errors(hass)
     hass.states.async_set(echos.one.entity_id, "idle")
     await scan("card-paw")
     assert len(play_calls) == 1
-    assert "hoerspielbox_playback" not in async_get_persistent_notifications(hass)
+    assert not _playback_errors(hass)
 
 
 async def test_failing_service(hass: HomeAssistant, setup, scan) -> None:
@@ -196,19 +212,18 @@ async def test_failing_service(hass: HomeAssistant, setup, scan) -> None:
     )
     await scan("card-one")
     await scan("card-blaze")
-    message = async_get_persistent_notifications(hass)["hoerspielbox_playback"]
-    assert "boom" in message["message"]
+    assert "boom" in _playback_errors(hass)[0]
 
 
 async def test_removed_echo_keeps_old_target(
-    hass: HomeAssistant, play_calls, setup, scan, echos
+    hass: HomeAssistant, play_calls, setup, scan, echos, reader
 ) -> None:
     """A card of a removed Echo does not change the target."""
     await scan("card-one")
     er.async_get(hass).async_remove(echos.two.entity_id)
     await scan("card-two")
-    assert setup.runtime_data.target_id == echos.one.id
-    assert "hoerspielbox_playback" in async_get_persistent_notifications(hass)
+    assert setup.runtime_data.targets[reader] == echos.one.id
+    assert _playback_errors(hass)
 
 
 async def test_unload_stops_listening(
@@ -230,3 +245,97 @@ async def test_remove_entry_deletes_storage(
     assert await hass.config_entries.async_remove(setup.entry_id)
     await hass.async_block_till_done()
     assert "hoerspielbox" not in hass_storage
+
+
+async def test_readers_have_their_own_target(
+    hass: HomeAssistant, play_calls, setup, scan, echos, reader2
+) -> None:
+    """An Echo card only affects the reader it was held to."""
+    await scan("card-one")
+    await scan("card-blaze", reader2)
+    assert not play_calls
+    assert "Leser Zwei" in _playback_errors(hass)[0]
+    await scan("card-two", reader2)
+    await scan("card-blaze", reader2)
+    await scan("card-blaze")
+    assert [call.data["entity_id"] for call in play_calls] == [
+        echos.two.entity_id,
+        echos.one.entity_id,
+    ]
+
+
+async def test_success_keeps_error_of_other_reader(
+    hass: HomeAssistant, play_calls, setup, scan, reader2
+) -> None:
+    """Playing in one room does not hide a problem in another."""
+    await scan("card-blaze", reader2)
+    await scan("card-one")
+    await scan("card-blaze")
+    assert len(play_calls) == 1
+    assert len(_playback_errors(hass)) == 1
+
+
+async def test_debounce_per_reader(play_calls, setup, scan, clock, reader2) -> None:
+    """Scans in another room do not reset the debounce window."""
+    await scan("card-one")
+    await scan("card-two", reader2)
+    await scan("card-blaze")
+    await scan("card-blaze", reader2)
+    await scan("card-blaze")
+    assert len(play_calls) == 2
+
+
+async def test_playlist_in_order(
+    hass: HomeAssistant, play_calls, setup, scan, clock, reader2
+) -> None:
+    """Every reader has its own position, which survives a reload."""
+    await scan("card-one")
+    await scan("card-two", reader2)
+
+    async def play(device_id: str | None = None) -> str:
+        clock[0] += 60
+        await scan("card-order", *([device_id] if device_id else []))
+        return _sentences(play_calls)[-1]
+
+    assert await play() == "spiele A von Paw Patrol"
+    assert await play() == "spiele B von Paw Patrol"
+    assert await play(reader2) == "spiele A von Paw Patrol"
+    assert await hass.config_entries.async_reload(setup.entry_id)
+    await hass.async_block_till_done()
+    assert await play() == "spiele C von Paw Patrol"
+    assert await play() == "spiele A von Paw Patrol"
+    assert await play(reader2) == "spiele B von Paw Patrol"
+
+
+async def test_failed_playback_keeps_position(
+    hass: HomeAssistant, play_calls, setup, scan, clock, echos
+) -> None:
+    """An episode that was not started is not skipped."""
+    await scan("card-one")
+    hass.states.async_set(echos.one.entity_id, "unavailable")
+    await scan("card-order")
+    hass.states.async_set(echos.one.entity_id, "idle")
+    clock[0] += 60
+    await scan("card-order")
+    assert _sentences(play_calls) == ["spiele A von Paw Patrol"]
+
+
+async def test_playlist_random(play_calls, setup, scan, clock) -> None:
+    """Random cards use the whole list and never repeat directly."""
+    await scan("card-one")
+    for _ in range(60):
+        clock[0] += 60
+        await scan("card-random")
+    said = _sentences(play_calls)
+    assert len(set(said)) == 3
+    assert all(a != b for a, b in pairwise(said))
+
+
+@pytest.mark.parametrize("mode", ["order", "random"])
+@pytest.mark.parametrize(
+    ("last", "episodes", "expected"),
+    [("A", ["A"], "A"), ("gone", ["B"], "B"), (None, ["B"], "B")],
+)
+def test_choose_episode_edge_cases(mode, last, episodes, expected) -> None:
+    """Short lists and removed episodes work."""
+    assert choose_episode(mode, episodes, last) == expected

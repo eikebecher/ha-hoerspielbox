@@ -4,6 +4,7 @@ import pytest
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import (
     async_get_persistent_notifications,
 )
@@ -63,6 +64,7 @@ async def test_user_flow(hass: HomeAssistant, reader) -> None:
         "debounce_seconds": 3,
         "series": {},
         "episode_cards": {},
+        "playlist_cards": {},
         "echo_cards": {},
     }
 
@@ -144,7 +146,7 @@ async def test_assign_unknown_episode(
     assert play_calls[0].data["media_content_id"].endswith("das Album Das Rennen")
 
 
-async def test_assign_unknown_echo(flow, setup, scan, echos) -> None:
+async def test_assign_unknown_echo(flow, setup, scan, echos, reader) -> None:
     """An unknown card becomes an Echo card."""
     await scan("new-card")
     await flow.open("unknown")
@@ -155,7 +157,7 @@ async def test_assign_unknown_echo(flow, setup, scan, echos) -> None:
     assert setup.options["echo_cards"]["new-card"] == {"echo_id": echos.two.id}
     await scan("card-one")
     await scan("new-card")
-    assert setup.runtime_data.target_id == echos.two.id
+    assert setup.runtime_data.targets[reader] == echos.two.id
 
 
 async def test_discard_unknown(flow, setup, scan) -> None:
@@ -171,10 +173,17 @@ async def test_discard_unknown(flow, setup, scan) -> None:
 async def test_unknown_without_series(hass: HomeAssistant, flow, setup, scan) -> None:
     """Without a series, the user is told to add one."""
     hass.config_entries.async_update_entry(
-        setup, options={**setup.options, "series": {}, "episode_cards": {}}
+        setup,
+        options={
+            **setup.options,
+            "series": {},
+            "episode_cards": {},
+            "playlist_cards": {},
+        },
     )
     result = await flow.open()
     assert "episodes" not in result["menu_options"]
+    assert "playlists" not in result["menu_options"]
     await scan("new-card")
     await flow.open("unknown")
     result = await flow.send({"tag_id": "new-card", "action": "episode"})
@@ -219,6 +228,82 @@ async def test_echo_must_be_alexa(hass: HomeAssistant, flow, setup) -> None:
     await flow.open("echos", "echo_add")
     result = await flow.send({"tag_id": "typed", "echo": "media_player.tv"})
     assert result["errors"] == {"echo": "unknown_echo"}
+
+
+async def test_playlist_card(flow, setup, scan, play_calls) -> None:
+    """A playlist card can be assigned, changed and deleted."""
+    await scan("card-one")
+    await scan("new-card")
+    await flow.open("unknown")
+    result = await flow.send({"tag_id": "new-card", "action": "playlist"})
+    assert result["step_id"] == "playlist_add"
+    data = {"series_id": "blaze", "mode": "order"}
+    result = await flow.send({"tag_id": "new-card", **data, "episodes": " \n "})
+    assert result["errors"] == {"episodes": "no_episodes"}
+    result = await flow.send({"tag_id": "card-blaze", **data, "episodes": "X"})
+    assert result["errors"] == {"tag_id": "tag_in_use"}
+    await flow.send({"tag_id": "new-card", **data, "episodes": " X \n\nY\nX"})
+    flow.assert_menu()
+    assert setup.options["playlist_cards"]["new-card"] == {
+        **data,
+        "episodes": ["X", "Y"],
+    }
+    assert not setup.runtime_data.unknown_cards
+    await scan("card-one")
+    await scan("new-card")
+    assert play_calls[0].data["media_content_id"].endswith("das Album X")
+
+    await flow.open("playlists", "playlist_select")
+    result = await flow.send({"item": "new-card"})
+    field = next(key for key in result["data_schema"].schema if key == "episodes")
+    assert field.description["suggested_value"] == "X\nY"
+    await flow.send(
+        {"series_id": "paw", "mode": "random", "episodes": "Z", "delete": False}
+    )
+    assert setup.options["playlist_cards"]["new-card"] == {
+        "series_id": "paw",
+        "mode": "random",
+        "episodes": ["Z"],
+    }
+    await flow.open("playlists", "playlist_select")
+    await flow.send({"item": "new-card"})
+    await flow.send({**data, "episodes": "", "delete": True})
+    assert "new-card" not in setup.options["playlist_cards"]
+    assert not any(
+        "new-card" in played for played in setup.runtime_data.last_played.values()
+    )
+
+
+async def test_series_used_by_playlist(flow, setup) -> None:
+    """A series that only a playlist card uses cannot be deleted."""
+    await flow.open("episodes", "episode_select")
+    await flow.send({"item": "card-paw"})
+    await flow.send({"series_id": "paw", "episode": "x", "delete": True})
+    await flow.open("series", "series_select")
+    await flow.send({"item": "paw"})
+    result = await flow.send({"name": "P", "template": "{folge}", "delete": True})
+    assert result["errors"] == {"base": "series_in_use"}
+
+
+async def test_reader_change_updates_entities(
+    hass: HomeAssistant, flow, setup, reader, reader2
+) -> None:
+    """Entities follow the chosen readers."""
+
+    def readers() -> set[str]:
+        return {
+            entity.unique_id.split("_")[1]
+            for entity in er.async_entries_for_config_entry(
+                er.async_get(hass), setup.entry_id
+            )
+        }
+
+    assert readers() == {reader, reader2}
+    await flow.open("settings")
+    await flow.send({"readers": [reader2], "debounce_seconds": 5})
+    flow.assert_menu()
+    await hass.async_block_till_done()
+    assert readers() == {reader2}
 
 
 async def test_settings(flow, setup, reader, scan, play_calls) -> None:

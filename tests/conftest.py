@@ -37,6 +37,17 @@ def reader(hass: HomeAssistant) -> str:
 
 
 @pytest.fixture
+def reader2(hass: HomeAssistant, reader: str) -> str:
+    """Return the device ID of a second reader."""
+    registry = dr.async_get(hass)
+    return registry.async_get_or_create(
+        config_entry_id=registry.async_get(reader).config_entry_id,
+        identifiers={("esphome", "reader2")},
+        name="Leser Zwei",
+    ).id
+
+
+@pytest.fixture
 def echos(hass: HomeAssistant) -> SimpleNamespace:
     """Register two available Echo devices."""
     registry = er.async_get(hass)
@@ -55,10 +66,10 @@ def echos(hass: HomeAssistant) -> SimpleNamespace:
 
 
 @pytest.fixture
-def options(reader: str, echos: SimpleNamespace) -> dict:
+def options(reader: str, reader2: str, echos: SimpleNamespace) -> dict:
     """Return populated options."""
     return {
-        "readers": [reader],
+        "readers": [reader, reader2],
         "debounce_seconds": 5,
         "series": {
             "blaze": {
@@ -71,6 +82,18 @@ def options(reader: str, echos: SimpleNamespace) -> dict:
             "card-blaze": {"series_id": "blaze", "episode": "Der Drachen"},
             "card-paw": {"series_id": "paw", "episode": "Folge 1"},
         },
+        "playlist_cards": {
+            "card-order": {
+                "series_id": "paw",
+                "mode": "order",
+                "episodes": ["A", "B", "C"],
+            },
+            "card-random": {
+                "series_id": "paw",
+                "mode": "random",
+                "episodes": ["A", "B", "C"],
+            },
+        },
         "echo_cards": {
             "card-one": {"echo_id": echos.one.id},
             "card-two": {"echo_id": echos.two.id},
@@ -81,7 +104,9 @@ def options(reader: str, echos: SimpleNamespace) -> dict:
 @pytest.fixture
 def entry(hass: HomeAssistant, options: dict) -> MockConfigEntry:
     """Return a config entry that is not yet set up."""
-    entry = MockConfigEntry(domain=DOMAIN, title="Hörspielbox", options=options)
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Hörspielbox", options=options, minor_version=2
+    )
     entry.add_to_hass(hass)
     return entry
 

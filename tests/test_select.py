@@ -6,10 +6,10 @@ from homeassistant.helpers import entity_registry as er
 
 
 @pytest.fixture
-def entity_id(hass: HomeAssistant, setup) -> str:
+def entity_id(hass: HomeAssistant, setup, reader) -> str:
     """Return the entity ID of the select entity."""
     result = er.async_get(hass).async_get_entity_id(
-        "select", "hoerspielbox", f"{setup.entry_id}_target_echo"
+        "select", "hoerspielbox", f"{setup.entry_id}_{reader}_target_echo"
     )
     assert result
     return result
@@ -66,3 +66,17 @@ async def test_options_follow_registry(hass: HomeAssistant, entity_id, echos) ->
     assert "Kinderzimmer" in options
     assert "Echo Eins (media_player.echo_one)" in options
     assert "Sonos" not in options
+
+
+async def test_one_entity_per_reader(
+    hass: HomeAssistant, play_calls, setup, entity_id, scan, reader2, echos
+) -> None:
+    """Each reader is controlled by its own entity."""
+    other = er.async_get(hass).async_get_entity_id(
+        "select", "hoerspielbox", f"{setup.entry_id}_{reader2}_target_echo"
+    )
+    assert hass.states.get(other).name == "Hörspielbox Target Echo Leser Zwei"
+    await _select(hass, other, "Echo Zwei")
+    assert hass.states.get(entity_id).state == "unknown"
+    await scan("card-blaze", reader2)
+    assert play_calls[0].data["entity_id"] == echos.two.entity_id

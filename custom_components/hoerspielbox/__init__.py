@@ -3,6 +3,7 @@
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_PLAYLIST_CARDS
 from .manager import HoerspielboxConfigEntry, HoerspielboxManager, async_get_store
 
 PLATFORMS = [Platform.SELECT]
@@ -20,6 +21,21 @@ async def async_setup_entry(
     return True
 
 
+async def async_migrate_entry(
+    hass: HomeAssistant, entry: HoerspielboxConfigEntry
+) -> bool:
+    """Migrate entries of older versions."""
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        hass.config_entries.async_update_entry(
+            entry,
+            options={CONF_PLAYLIST_CARDS: {}, **entry.options},
+            minor_version=2,
+        )
+    return True
+
+
 async def async_unload_entry(
     hass: HomeAssistant, entry: HoerspielboxConfigEntry
 ) -> bool:
@@ -30,5 +46,5 @@ async def async_unload_entry(
 async def async_remove_entry(
     hass: HomeAssistant, entry: HoerspielboxConfigEntry
 ) -> None:
-    """Delete the stored target and unknown cards."""
+    """Delete the stored targets, positions and unknown cards."""
     await async_get_store(hass).async_remove()
