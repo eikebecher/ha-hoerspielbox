@@ -22,9 +22,9 @@ Eine Karte steht für eine Liste von Folgen statt für eine einzelne.
 - **Feste Reihenfolge:** Jeder Scan spielt die nächste Folge, nach der letzten geht es von vorn
   los. Die Position übersteht einen Neustart.
 
-Offen:
+Entschieden:
 
-- Soll nach dem Ende einer Folge automatisch die nächste starten? Dafür müsste die Integration
-  das Ende zuverlässig erkennen. Ob Alexa Media Player das hergibt, ist zu prüfen.
-- Darf eine Liste Folgen aus mehreren Serien mischen?
-- Mit eigenen Zielen pro Leser: eine Position pro Karte oder pro Karte und Leser?
+- Ein Scan spielt genau eine Folge. Danach startet nichts automatisch.
+- Eine Liste enthält nur Folgen einer Serie.
+- Jeder Leser merkt sich pro Karte seine eigene Position. Das setzt die eigenen Ziele pro
+  Lesegerät voraus, die deshalb zuerst kommen.
