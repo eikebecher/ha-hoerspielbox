@@ -48,6 +48,42 @@ Stromversorgung.
 
 Findet das Protokoll kein I2C-Gerät unter `0x24`, prüfe SDA, SCL und die Schalter.
 
+### Batteriebetrieb
+
+Mit [`esphome/hoerspielbox-leser-batterie.yaml`](esphome/hoerspielbox-leser-batterie.yaml)
+schläft der Leser fast immer:
+
+1. Die aufgelegte Karte drückt einen Taster und weckt den ESP32.
+2. Er liest die Karte und meldet sie, sobald Home Assistant verbunden ist. Klappt das nicht,
+   bevor er wieder einschläft, geht der Scan verloren.
+3. Nach einer Minute schläft er wieder ein (`run_duration`). Bis dahin liest er auch weitere
+   Karten sofort.
+
+Bleibt die Karte liegen, schläft er trotzdem. Beim Wegnehmen wacht er kurz auf und schläft ohne
+WLAN gleich weiter. Die Karte muss den Taster gedrückt halten, ein kurzes Antippen reicht nicht.
+
+Zusätzlich zur Verdrahtung oben, der PN532 bekommt seine 3,3 V aber über den MOSFET:
+
+| Bauteil | Anschluss |
+|---|---|
+| Taster (Schließer) | zwischen GPIO33 und GND |
+| Widerstand 470 kΩ | zwischen GPIO33 und 3V3 |
+| P-Kanal-MOSFET, Source | 3V3 |
+| P-Kanal-MOSFET, Drain | VCC des PN532 |
+| P-Kanal-MOSFET, Gate | GPIO25 |
+| Widerstand 100 kΩ | zwischen Gate und 3V3 |
+
+- Der MOSFET muss bei 3,3 V am Gate sicher schalten (Logic-Level). Ohne ihn bleibt der PN532
+  im Schlaf an und leert die Batterie.
+- Nimm ein ESP32-Board, das für Batteriebetrieb und geringen Schlafstrom gebaut ist. Bei vielen
+  üblichen Entwicklungsboards verbrauchen Spannungsregler, USB-Chip und LED auch im Schlaf viel.
+- Lege den Leser zuerst normal in Betrieb: Nach dem Einschalten bleibt er eine Minute wach. In
+  dieser Zeit muss Home Assistant ihn einmal verbinden, danach meldet er sich selbst.
+- Für die schnelle Verbindung muss Home Assistant auf TCP-Port 6054 erreichbar sein, z. B. aus
+  einem eigenen WLAN für Geräte.
+- **Update aufspielen:** Wecke den Leser und starte die Übertragung innerhalb einer Minute.
+  Während der Übertragung schläft er nicht ein.
+
 ## Integration installieren
 
 **Über HACS oder den Marketplace** (Nachfolger von HACS ab Home Assistant 2026.11):

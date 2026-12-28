@@ -1,0 +1,142 @@
+# NFC-Leser für die Hörspielbox im Batteriebetrieb: ESP32 + PN532 über I2C
+#
+# Der Leser schläft, bis eine aufgelegte Karte den Taster drückt. Dann liest er die Karte,
+# verbindet sich, meldet sie an Home Assistant und schläft nach einer Minute wieder ein.
+# Zugangsdaten stehen in secrets.yaml, Vorlage: secrets.example.yaml
+
+substitutions:
+  # So lange bleibt der Leser wach
+  run_duration: 60s
+  # GPIO-Nummer des Tasters gegen GND. Muss ein RTC-Pin sein, sonst weckt er den ESP32 nicht
+  button_pin: "33"
+  # Schaltet über einen P-Kanal-MOSFET die 3,3 V des PN532 (LOW = an)
+  nfc_power_pin: GPIO25
+
+esphome:
+  name: hoerspielbox-leser
+  friendly_name: Hörspielbox Leser
+  # Für api.on_client_synced und api.outgoing_connection
+  min_version: 2026.12.0
+  includes:
+    - <driver/rtc_io.h>
+    - <esp_sleep.h>
+  on_boot:
+    # Der Leser wacht auch auf, wenn die Karte weggenommen wird, denn nur so kann er danach auf
+    # den nächsten Tastendruck warten. In diesem Fall schläft er sofort weiter, noch vor dem WLAN.
+    - priority: 1200
+      then:
+        - lambda: |-
+            const auto pin = static_cast<gpio_num_t>(${button_pin});
+            if ((esp_sleep_get_wakeup_causes() & BIT(ESP_SLEEP_WAKEUP_EXT0)) == 0)
+              return;  // Batterie eingelegt, Reset oder Update: normal starten
+            rtc_gpio_hold_dis(pin);
+            rtc_gpio_init(pin);
+            rtc_gpio_set_direction(pin, RTC_GPIO_MODE_INPUT_ONLY);
+            rtc_gpio_pulldown_dis(pin);
+            rtc_gpio_pullup_en(pin);
+            delay(20);  // Prellen des Tasters abwarten
+            if (rtc_gpio_get_level(pin) == 1) {
+              esp_sleep_enable_ext0_wakeup(pin, 0);
+              esp_deep_sleep_start();
+            }
+            rtc_gpio_deinit(pin);
+    # Nach dem Einschalten (Priorität 900), vor der Einrichtung des PN532 (600)
+    - priority: 700
+      then:
+        - lambda: delay(100);
+  on_shutdown:
+    # PN532 vor dem Schlafen ausschalten, danach hält ihn der Widerstand am Gate aus
+    - switch.turn_off: nfc_power
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+globals:
+  # Karte, die noch nicht gemeldet ist
+  - id: pending_tag
+    type: std::string
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+  # Der Leser meldet sich nach dem Aufwachen selbst, statt auf Home Assistant zu warten.
+  # Die Adresse merkt er sich bei der ersten normalen Verbindung.
+  outgoing_connection:
+    delay: 1s
+  on_client_synced:
+    then:
+      - script.execute: send_tag
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+    on_begin:
+      then:
+        - deep_sleep.prevent: sleep_control
+    on_error:
+      then:
+        - deep_sleep.allow: sleep_control
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  fast_connect: true
+  power_save_mode: none
+  # Eine feste IP-Adresse spart nach dem Aufwachen noch etwas Zeit:
+  # manual_ip:
+  #   static_ip: 192.168.1.50
+  #   gateway: 192.168.1.1
+  #   subnet: 255.255.255.0
+
+deep_sleep:
+  id: sleep_control
+  run_duration: ${run_duration}
+  wakeup_pin:
+    number: GPIO${button_pin}
+    mode:
+      input: true
+      pullup: true
+    inverted: true
+  # Bleibt die Karte liegen, weckt erst das Wegnehmen den Leser, nicht der gedrückte Taster
+  wakeup_pin_mode: INVERT_WAKEUP
+
+switch:
+  - platform: gpio
+    id: nfc_power
+    pin:
+      number: ${nfc_power_pin}
+      inverted: true
+    restore_mode: ALWAYS_ON
+    setup_priority: 900
+    internal: true
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+  scan: false
+
+pn532_i2c:
+  update_interval: 500ms
+  on_tag:
+    then:
+      - lambda: id(pending_tag) = x;
+      - script.execute: send_tag
+
+script:
+  # Sendet sofort, wenn die Verbindung steht, sonst über on_client_synced
+  - id: send_tag
+    mode: single
+    then:
+      - if:
+          condition:
+            and:
+              - api.connected:
+                  state_subscription_only: true
+              - lambda: return !id(pending_tag).empty();
+          then:
+            - homeassistant.tag_scanned: !lambda return id(pending_tag);
+            - lambda: id(pending_tag).clear();
