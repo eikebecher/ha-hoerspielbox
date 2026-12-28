@@ -28,6 +28,11 @@ data:
 
 ### Verdrahtung
 
+Es gibt zwei Varianten mit gleichem Verhalten. Bei beiden hängt der Summer (aktiv) an GPIO25
+und GND.
+
+**Endgerät: PN532 über I2C**
+
 | PN532 | ESP32 |
 |---|---|
 | VCC | 3V3 |
@@ -39,50 +44,56 @@ Stelle das PN532-Modul auf **I2C**. Beim verbreiteten roten Modul (V3) heißt da
 auf ON, Schalter 2 auf OFF. Maßgeblich ist der Aufdruck auf deinem Modul. Trenne vorher die
 Stromversorgung.
 
+**Prototyp: RC522 über SPI**
+
+| RC522 | ESP32 |
+|---|---|
+| 3.3V | 3V3 |
+| GND | GND |
+| SCK | GPIO18 |
+| MISO | GPIO19 |
+| MOSI | GPIO23 |
+| SDA (CS) | GPIO5 |
+| RST | GPIO22 |
+
+Betreibe den RC522 nur mit 3,3 V. IRQ bleibt frei.
+
 ### ESPHome
 
-1. Übernimm [`esphome/hoerspielbox-leser.yaml`](esphome/hoerspielbox-leser.yaml).
+1. Übernimm die Datei deiner Variante und dazu den Ordner `pakete` mit
+   [`leser-basis.yaml`](esphome/pakete/leser-basis.yaml):
+   - Endgerät: [`esphome/hoerspielbox-leser.yaml`](esphome/hoerspielbox-leser.yaml)
+   - Prototyp: [`esphome/hoerspielbox-leser-prototyp.yaml`](esphome/hoerspielbox-leser-prototyp.yaml)
 2. Trage deine Werte in `secrets.yaml` ein, Vorlage:
    [`esphome/secrets.example.yaml`](esphome/secrets.example.yaml).
 3. Spiele die Firmware auf und füge das gefundene Gerät in Home Assistant hinzu.
 
-Findet das Protokoll kein I2C-Gerät unter `0x24`, prüfe SDA, SCL und die Schalter.
+Beide Varianten heißen `hoerspielbox-leser`, betreibe also nur eine davon gleichzeitig. Nach dem
+Wechsel auf ein anderes Board musst du den Leser in der Hörspielbox eventuell neu auswählen.
+
+### So arbeitet der Leser
+
+- Er wartet nach dem Erkennen einer Karte bis zu 20 Sekunden auf Home Assistant, sendet und
+  piept kurz. Ohne Verbindung verwirft er die Karte und bleibt still.
+- Der Ton heißt: an Home Assistant gesendet. Ob Alexa das Hörspiel findet, weiß der Leser nicht.
+- Eine liegende Karte sendet er nur einmal. Zum Wiederholen nimm sie mindestens 2 Sekunden weg.
+- Piept der Summer dauernd statt kurz, setze in der Datei deiner Variante
+  `substitutions: buzzer_inverted: "true"`.
 
 ### Batteriebetrieb
 
-Mit [`esphome/hoerspielbox-leser-batterie.yaml`](esphome/hoerspielbox-leser-batterie.yaml)
-schläft der Leser fast immer:
+Dieselbe Firmware läuft am USB-Netzteil und mit Akku. Mit Akku trennt ein Mikroschalter unter der
+Platte den Strom komplett: Die aufgelegte Karte drückt ihn, der Leser startet, liest die Karte und
+piept nach dem Senden. Ohne Karte verbraucht er nichts.
 
-1. Die aufgelegte Karte drückt einen Taster und weckt den ESP32.
-2. Er liest die Karte und meldet sie, sobald Home Assistant verbunden ist. Klappt das nicht,
-   bevor er wieder einschläft, geht der Scan verloren.
-3. Nach einer Minute schläft er wieder ein (`run_duration`). Bis dahin liest er auch weitere
-   Karten sofort.
-
-Bleibt die Karte liegen, schläft er trotzdem. Beim Wegnehmen wacht er kurz auf und schläft ohne
-WLAN gleich weiter. Die Karte muss den Taster gedrückt halten, ein kurzes Antippen reicht nicht.
-
-Zusätzlich zur Verdrahtung oben, der PN532 bekommt seine 3,3 V aber über den MOSFET:
-
-| Bauteil | Anschluss |
-|---|---|
-| Taster (Schließer) | zwischen GPIO33 und GND |
-| Widerstand 470 kΩ | zwischen GPIO33 und 3V3 |
-| P-Kanal-MOSFET, Source | 3V3 |
-| P-Kanal-MOSFET, Drain | VCC des PN532 |
-| P-Kanal-MOSFET, Gate | GPIO25 |
-| Widerstand 100 kΩ | zwischen Gate und 3V3 |
-
-- Der MOSFET muss bei 3,3 V am Gate sicher schalten (Logic-Level). Ohne ihn bleibt der PN532
-  im Schlaf an und leert die Batterie.
-- Nimm ein ESP32-Board, das für Batteriebetrieb und geringen Schlafstrom gebaut ist. Bei vielen
-  üblichen Entwicklungsboards verbrauchen Spannungsregler, USB-Chip und LED auch im Schlaf viel.
-- Lege den Leser zuerst normal in Betrieb: Nach dem Einschalten bleibt er eine Minute wach. In
-  dieser Zeit muss Home Assistant ihn einmal verbinden, danach meldet er sich selbst.
+- Halte die Platte gedrückt, bis es piept. Vorher geht der Scan verloren.
+- Lass den Leser zuerst einmal am USB-Netzteil mit Home Assistant verbinden. Dabei merkt er sich
+  WLAN-Kanal und Adresse und startet danach schneller.
 - Für die schnelle Verbindung muss Home Assistant auf TCP-Port 6054 erreichbar sein, z. B. aus
   einem eigenen WLAN für Geräte.
-- **Update aufspielen:** Wecke den Leser und starte die Übertragung innerhalb einer Minute.
-  Während der Übertragung schläft er nicht ein.
+- Eine feste IP-Adresse (`manual_ip` in `leser-basis.yaml`) verkürzt den Start weiter.
+- Spiele Updates am USB-Netzteil auf und lass den Leser danach verbunden, bis er wieder in
+  Home Assistant erscheint.
 
 ## Integration installieren
 

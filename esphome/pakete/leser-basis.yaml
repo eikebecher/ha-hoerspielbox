@@ -1,0 +1,129 @@
+# Gemeinsamer Teil aller Hörspielbox-Leser, nicht direkt aufspielen.
+# Die Varianten ergänzen nur ihren NFC-Leser und rufen card_seen und card_removed auf.
+
+substitutions:
+  buzzer_pin: GPIO25
+  # "true", falls der Summer bei LOW statt bei HIGH piept
+  buzzer_inverted: "false"
+
+esphome:
+  name: hoerspielbox-leser
+  friendly_name: Hörspielbox Leser
+  # Für api.outgoing_connection und api.on_client_synced
+  min_version: 2026.12.0
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+
+preferences:
+  # WLAN-Kanal und Adresse von Home Assistant sofort sichern: Im Akkubetrieb ist der Strom
+  # oft schon nach Sekunden weg. Geschrieben wird nur bei Änderungen.
+  flash_write_interval: 1s
+
+safe_mode:
+  # Im Akkubetrieb ist jeder Start kurz. Ohne diese Angabe hielte ESPHome das für Abstürze
+  # und läse nach zehn Starts keine Karten mehr.
+  boot_is_good_after: 10s
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+  # Sonst startet der Leser ohne Home Assistant alle 15 Minuten neu und sendet eine liegende
+  # Karte noch einmal
+  reboot_timeout: 0s
+  # Der Leser meldet sich nach dem Einschalten selbst bei Home Assistant (TCP-Port 6054).
+  # Die Adresse merkt er sich bei der ersten Verbindung.
+  outgoing_connection:
+    delay: 1s
+  on_client_synced:
+    then:
+      - safe_mode.mark_successful:
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  fast_connect: true
+  power_save_mode: none
+  reboot_timeout: 0s
+  # Eine feste IP-Adresse verkürzt den Start:
+  # manual_ip:
+  #   static_ip: 192.168.1.50
+  #   gateway: 192.168.1.1
+  #   subnet: 255.255.255.0
+
+globals:
+  # Karte, die gerade aufliegt
+  - id: current_tag
+    type: std::string
+  # Karte, die gesendet werden soll
+  - id: pending_tag
+    type: std::string
+
+switch:
+  - platform: gpio
+    id: buzzer
+    pin:
+      number: ${buzzer_pin}
+      inverted: ${buzzer_inverted}
+    restore_mode: ALWAYS_OFF
+    internal: true
+
+script:
+  # Eine liegende Karte wird nur einmal gesendet
+  - id: card_seen
+    mode: queued
+    parameters:
+      tag: string
+    then:
+      - script.stop: card_removed
+      - if:
+          condition:
+            lambda: return tag != id(current_tag);
+          then:
+            - lambda: |-
+                id(current_tag) = tag;
+                id(pending_tag) = tag;
+            - script.execute: send_tag
+
+  # Erst nach 2 s ohne Karte gilt sie als weggenommen, damit ein Lesefehler nicht erneut sendet
+  - id: card_removed
+    mode: restart
+    then:
+      - delay: 2s
+      - lambda: id(current_tag).clear();
+
+  # Eine neue Karte ersetzt die wartende und beginnt die 20 s von vorn
+  - id: send_tag
+    mode: restart
+    then:
+      - wait_until:
+          condition:
+            api.connected:
+              state_subscription_only: true
+          timeout: 20s
+      - if:
+          condition:
+            api.connected:
+              state_subscription_only: true
+          then:
+            - homeassistant.tag_scanned: !lambda return id(pending_tag);
+            - script.execute: beep
+          else:
+            - logger.log:
+                level: WARN
+                format: "Home Assistant nicht erreichbar, Karte nicht gesendet"
+
+  - id: beep
+    mode: restart
+    then:
+      - switch.turn_on: buzzer
+      - delay: 200ms
+      - switch.turn_off: buzzer

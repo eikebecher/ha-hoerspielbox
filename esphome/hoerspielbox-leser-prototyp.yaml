@@ -1,0 +1,24 @@
+# NFC-Leser für die Hörspielbox, Prototyp: ESP32 + RC522 über SPI, Summer an GPIO25
+# Braucht zusätzlich pakete/leser-basis.yaml.
+# Zugangsdaten stehen in secrets.yaml, Vorlage: secrets.example.yaml
+
+packages:
+  basis: !include pakete/leser-basis.yaml
+
+spi:
+  clk_pin: GPIO18
+  miso_pin: GPIO19
+  mosi_pin: GPIO23
+
+rc522_spi:
+  cs_pin: GPIO5
+  reset_pin: GPIO22
+  update_interval: 250ms
+  on_tag:
+    then:
+      - script.execute:
+          id: card_seen
+          tag: !lambda return x;
+  on_tag_removed:
+    then:
+      - script.execute: card_removed
