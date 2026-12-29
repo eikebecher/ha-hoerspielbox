@@ -26,6 +26,7 @@
         "menu_options": {
           "unknown": "Unbekannte Karten zuordnen",
           "series": "Serien",
+          "learn": "Serie anlernen",
           "episodes": "Folgenkarten",
           "playlists": "Playlist-Karten",
           "echos": "Echo-Karten",
@@ -76,6 +77,49 @@
         },
         "data_description": {
           "template": "Der Satz ohne „Alexa“. {placeholder} wird durch den Folgentitel ersetzt, z. B. „{example}“."
+        }
+      },
+      "learn": {
+        "title": "Serie anlernen",
+        "description": "Füge die Folgentitel ein und lege danach die Karten in derselben Reihenfolge auf. Folgen, die schon eine Karte haben, werden übersprungen.",
+        "data": {
+          "series_id": "Serie",
+          "reader": "Lesegerät",
+          "episodes": "Folgentitel"
+        },
+        "data_description": {
+          "reader": "Dieser Leser spielt nichts, solange der Dialog auf Karten wartet.",
+          "episodes": "Ein Titel pro Zeile, so wie das Album bei Amazon Music heißt."
+        }
+      },
+      "learn_scan": {
+        "title": "Karten auflegen"
+      },
+      "learn_conflict": {
+        "title": "Karte ist schon zugeordnet",
+        "description": "Diese Karte gehört zu „{card}“. Jetzt dran ist „{episode}“ ({series}, Karte {number} von {total}).",
+        "menu_options": {
+          "learn_scan": "Andere Karte nehmen",
+          "learn_overwrite": "Karte überschreiben",
+          "learn_summary": "Beenden"
+        }
+      },
+      "learn_paused": {
+        "title": "Keine Karte erkannt",
+        "description": "Seit zwei Minuten kam keine Karte. Der Leser spielt deshalb wieder normal.\n\nJetzt dran ist „{episode}“ ({series}, Karte {number} von {total}).",
+        "menu_options": {
+          "learn_scan": "Weitermachen",
+          "learn_skip": "Folge überspringen",
+          "learn_summary": "Beenden"
+        }
+      },
+      "learn_summary": {
+        "title": "Anlernen beendet",
+        "description": "Gespeicherte Karten: {saved}\n\nFolgen ohne Karte: {open}",
+        "menu_options": {
+          "init": "Zurück",
+          "learn": "Weitere Folgen anlernen",
+          "done": "Fertig"
         }
       },
       "episodes": {
@@ -209,10 +253,15 @@
       "tag_in_use": "Diese Karte ist schon zugeordnet.",
       "no_series": "Lege zuerst eine Serie an.",
       "unknown_echo": "Dieser Echo gehört nicht zu Alexa Media Player.",
-      "no_episodes": "Trage mindestens einen Folgentitel ein."
+      "no_episodes": "Trage mindestens einen Folgentitel ein.",
+      "all_learned": "Alle diese Folgen haben schon eine Karte."
     },
     "abort": {
       "not_loaded": "Die Hörspielbox ist nicht geladen. Prüfe das Protokoll und lade sie neu."
+    },
+    "progress": {
+      "learn_first": "**{series}: Karte {number} von {total}**\n\nJetzt auflegen: „{episode}“",
+      "learn_next": "**{series}: Karte {number} von {total}**\n\nJetzt auflegen: „{episode}“\n\nZuletzt gespeichert: „{last}“"
     }
   },
   "selector": {

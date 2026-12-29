@@ -26,6 +26,7 @@
         "menu_options": {
           "unknown": "Assign unknown cards",
           "series": "Series",
+          "learn": "Learn a series",
           "episodes": "Episode cards",
           "playlists": "Playlist cards",
           "echos": "Echo cards",
@@ -76,6 +77,49 @@
         },
         "data_description": {
           "template": "The sentence without \"Alexa\". {placeholder} is replaced by the episode title, e.g. \"{example}\"."
+        }
+      },
+      "learn": {
+        "title": "Learn a series",
+        "description": "Paste the episode titles, then place the cards in the same order. Episodes that already have a card are skipped.",
+        "data": {
+          "series_id": "Series",
+          "reader": "Reader",
+          "episodes": "Episode titles"
+        },
+        "data_description": {
+          "reader": "This reader plays nothing while the dialog waits for cards.",
+          "episodes": "One title per line, exactly as the album is named on Amazon Music."
+        }
+      },
+      "learn_scan": {
+        "title": "Place the cards"
+      },
+      "learn_conflict": {
+        "title": "Card is already assigned",
+        "description": "This card belongs to “{card}”. Up next is “{episode}” ({series}, card {number} of {total}).",
+        "menu_options": {
+          "learn_scan": "Use another card",
+          "learn_overwrite": "Overwrite card",
+          "learn_summary": "Stop"
+        }
+      },
+      "learn_paused": {
+        "title": "No card detected",
+        "description": "There was no card for two minutes, so the reader plays normally again.\n\nUp next is “{episode}” ({series}, card {number} of {total}).",
+        "menu_options": {
+          "learn_scan": "Continue",
+          "learn_skip": "Skip episode",
+          "learn_summary": "Stop"
+        }
+      },
+      "learn_summary": {
+        "title": "Learning finished",
+        "description": "Saved cards: {saved}\n\nEpisodes without a card: {open}",
+        "menu_options": {
+          "init": "Back",
+          "learn": "Learn more episodes",
+          "done": "Done"
         }
       },
       "episodes": {
@@ -209,10 +253,15 @@
       "tag_in_use": "This card is already assigned.",
       "no_series": "Add a series first.",
       "unknown_echo": "This Echo does not belong to Alexa Media Player.",
-      "no_episodes": "Enter at least one episode title."
+      "no_episodes": "Enter at least one episode title.",
+      "all_learned": "All of these episodes already have a card."
     },
     "abort": {
       "not_loaded": "Hörspielbox is not loaded. Check the log and reload it."
+    },
+    "progress": {
+      "learn_first": "**{series}: card {number} of {total}**\n\nPlace now: “{episode}”",
+      "learn_next": "**{series}: card {number} of {total}**\n\nPlace now: “{episode}”\n\nLast saved: “{last}”"
     }
   },
   "selector": {

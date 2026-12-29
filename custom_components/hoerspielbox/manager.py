@@ -1,5 +1,6 @@
 """Handle scanned cards."""
 
+from asyncio import Queue
 from collections.abc import Callable, Sequence
 from random import choice
 from time import monotonic
@@ -151,6 +152,8 @@ class HoerspielboxManager:
         # Device ID of the reader -> last tag ID and when it was detected
         self._last_scans: dict[str, tuple[str, float]] = {}
         self._target_listeners: set[Callable[[], None]] = set()
+        # Device ID of the reader -> cards for the dialog that assigns them
+        self._learners: dict[str, Queue[str]] = {}
 
     async def async_load(self) -> None:
         """Load the stored data."""
@@ -190,6 +193,20 @@ class HoerspielboxManager:
         return remove
 
     @callback
+    def async_start_learning(self, reader_id: str) -> tuple[Queue[str], CALLBACK_TYPE]:
+        """Collect the cards of a reader instead of playing them."""
+        cards: Queue[str] = Queue()
+        self._learners[reader_id] = cards
+
+        @callback
+        def stop() -> None:
+            # Another dialog may have taken over the reader
+            if self._learners.get(reader_id) is cards:
+                del self._learners[reader_id]
+
+        return cards, stop
+
+    @callback
     def _handle_scan(self, event: Event) -> None:
         """Filter and debounce scans."""
         # Options are read on every scan, so changes apply without a reload
@@ -198,6 +215,9 @@ class HoerspielboxManager:
             return
         tag_id: str = event.data[TAG_ID]
         if self._is_repeat(reader_id, tag_id):
+            return
+        if (cards := self._learners.get(reader_id)) is not None:
+            cards.put_nowait(tag_id)
             return
         self.entry.async_create_task(
             self.hass, self._async_process(reader_id, tag_id), f"{DOMAIN} scan"

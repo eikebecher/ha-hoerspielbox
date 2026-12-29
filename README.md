@@ -120,6 +120,11 @@ Alles Weitere steht unter **Hörspielbox > Konfigurieren**. Jede Änderung gilt 
 2. **Karte scannen:** Halte eine neue Karte an den Leser. Es erscheint eine Benachrichtigung.
 3. **Unbekannte Karten zuordnen:** Wähle die Karte und ihre Verwendung.
 
+**Viele Karten auf einmal:** Wähle **Serie anlernen**, füge die Folgentitel ein (einer pro Zeile)
+und lege die Karten in derselben Reihenfolge auf. Der Dialog zeigt, welche Folge dran ist, und
+speichert jede Karte sofort. Der gewählte Leser spielt dabei nichts. Folgen, die schon eine
+Karte haben, werden übersprungen, du kannst eine Liste also später erweitern.
+
 | Kartenart | Wirkung |
 |---|---|
 | Folgenkarte | Spielt immer dieselbe Folge. |
